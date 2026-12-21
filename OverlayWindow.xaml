@@ -1,0 +1,27 @@
+<Window x:Class="ShowMeHow.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Show Me How Overlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        Focusable="False"
+        IsHitTestVisible="False">
+    <Grid>
+        <!-- The step panel is at the bottom, so the cursor's drawings are never hidden behind it. -->
+        <Canvas x:Name="HudLayer" />
+        <!-- Highlighter strokes sit underneath the pen ink. -->
+        <Canvas x:Name="HighlightLayer" />
+        <Canvas x:Name="Ink">
+            <Canvas.Effect>
+                <DropShadowEffect BlurRadius="5" ShadowDepth="1.5" Direction="300" Opacity="0.6" Color="Black" />
+            </Canvas.Effect>
+        </Canvas>
+        <Canvas x:Name="Layer" />
+        <Canvas x:Name="CursorLayer" />
+    </Grid>
+</Window>

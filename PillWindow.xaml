@@ -1,0 +1,115 @@
+<Window x:Class="ShowMeHow.PillWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Show Me How"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        SizeToContent="Height"
+        Width="760">
+    <Window.Resources>
+        <Style x:Key="RoundButton" TargetType="Button">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="22" Background="#22FFFFFF">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#3DFFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="ChipButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#E6FFFFFF" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" CornerRadius="15" Background="#1CFFFFFF" Padding="12,6,10,6"
+                                BorderBrush="#26FFFFFF" BorderThickness="1">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="#33FFFFFF" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <StackPanel x:Name="Root" Margin="30,24,30,30">
+        <Border x:Name="Shell" CornerRadius="31" Padding="9,9,10,9" BorderThickness="1" BorderBrush="#33FFFFFF">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#F5242430" Offset="0" />
+                    <GradientStop Color="#F517171E" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.55" Color="Black" />
+            </Border.Effect>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="MicButton" Style="{StaticResource RoundButton}" ToolTip="Speak (Whisper, on this PC)">
+                    <Grid Width="44" Height="44">
+                        <Ellipse x:Name="MicGlow" Fill="#FF453A" Opacity="0" />
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE720;" FontSize="17"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" />
+                    </Grid>
+                </Button>
+
+                <Grid Grid.Column="1" Margin="14,0,10,0" VerticalAlignment="Center">
+                    <TextBox x:Name="Input" Background="Transparent" BorderThickness="0" Foreground="White"
+                             CaretBrush="White" FontSize="17" FontFamily="Segoe UI" Padding="0,2,0,2"
+                             VerticalContentAlignment="Center" FocusVisualStyle="{x:Null}" SelectionBrush="#663B8BFF" />
+                    <TextBlock x:Name="Placeholder" Text="Ask me how to do anything…" IsHitTestVisible="False"
+                               Foreground="#80FFFFFF" FontSize="17" FontFamily="Segoe UI" VerticalAlignment="Center" Margin="2,0,0,0" />
+                </Grid>
+
+                <Button x:Name="ModelButton" Grid.Column="2" Style="{StaticResource ChipButton}" Margin="0,0,8,0"
+                        ToolTip="Which Claude model to use">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="ModelText" Text="Sonnet" FontFamily="Segoe UI" />
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70D;" FontSize="9" Margin="7,2,0,0" />
+                    </StackPanel>
+                </Button>
+
+                <Button x:Name="SendButton" Grid.Column="3" Style="{StaticResource RoundButton}" ToolTip="Send (Enter)">
+                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE724;" FontSize="16" Foreground="White" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="Status" Margin="26,10,26,0" FontFamily="Segoe UI" FontSize="13" Foreground="#E6FFFFFF"
+                   TextWrapping="Wrap" Visibility="Collapsed">
+            <TextBlock.Effect>
+                <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.9" Color="Black" />
+            </TextBlock.Effect>
+        </TextBlock>
+    </StackPanel>
+</Window>
