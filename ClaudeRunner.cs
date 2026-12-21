@@ -36,8 +36,12 @@ public static class ClaudeRunner
     /// <param name="prompt">The whole prompt. Files Claude should read go in <paramref name="workDir"/>.</param>
     /// <param name="schema">JSON Schema the answer must match.</param>
     /// <param name="model">Model alias or ID; null or empty uses Claude Code's default.</param>
+    /// <param name="web">Also let Claude use WebSearch and WebFetch.</param>
+    /// <param name="onTool">Called (on a background thread) each time Claude uses a tool: the tool's name and its
+    /// search query or URL. When given, Claude's progress is streamed so this can fire while it works.</param>
     public static async Task<(JsonElement Answer, double Seconds)> RunAsync(
-        string prompt, string schema, string? model, string workDir, TimeSpan timeout, CancellationToken ct = default)
+        string prompt, string schema, string? model, string workDir, TimeSpan timeout, CancellationToken ct = default,
+        bool web = false, Action<string, string>? onTool = null)
     {
         var claude = FindClaude() ?? throw new InvalidOperationException(
             "Couldn't find the claude CLI. Install Claude Code, or set SHOWMEHOW_CLAUDE to claude.exe's path.");
@@ -53,16 +57,19 @@ public static class ClaudeRunner
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+        bool stream = onTool != null;
+        string tools = web ? "Read,WebSearch,WebFetch" : "Read";
         foreach (var a in new[]
                  {
                      "-p", prompt,
-                     "--output-format", "json",
+                     "--output-format", stream ? "stream-json" : "json",
                      "--json-schema", schema,
-                     "--tools", "Read",
-                     "--allowedTools", "Read",
+                     "--tools", tools,
+                     "--allowedTools", tools,
                      "--no-session-persistence",
                  })
             psi.ArgumentList.Add(a);
+        if (stream) psi.ArgumentList.Add("--verbose"); // print mode only streams with --verbose
         if (!string.IsNullOrWhiteSpace(model))
         {
             psi.ArgumentList.Add("--model");
@@ -75,7 +82,9 @@ public static class ClaudeRunner
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(timeout);
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync(limit.Token);
+        var stdoutTask = stream
+            ? ReadStreamAsync(proc.StandardOutput, onTool!, limit.Token)
+            : proc.StandardOutput.ReadToEndAsync(limit.Token);
         var stderrTask = proc.StandardError.ReadToEndAsync(limit.Token);
         try
         {
@@ -92,6 +101,46 @@ public static class ClaudeRunner
         sw.Stop();
 
         return (Parse(stdout, stderr), sw.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>Reads stream-json lines, reporting tool use as it happens, and returns the final result line.</summary>
+    private static async Task<string> ReadStreamAsync(StreamReader output, Action<string, string> onTool, CancellationToken ct)
+    {
+        string result = "";
+        while (await output.ReadLineAsync(ct) is { } line)
+        {
+            if (line.Length == 0 || line[0] != '{') continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                var type = root.TryGetProperty("type", out var t) ? t.GetString() : null;
+                if (type == "result") result = line;
+                else if (type == "assistant") ReportTools(root, onTool);
+            }
+            catch (JsonException) { /* not a message line */ }
+        }
+        return result;
+    }
+
+    private static void ReportTools(JsonElement message, Action<string, string> onTool)
+    {
+        if (!message.TryGetProperty("message", out var m) || !m.TryGetProperty("content", out var content)
+            || content.ValueKind != JsonValueKind.Array) return;
+        foreach (var part in content.EnumerateArray())
+        {
+            if (!part.TryGetProperty("type", out var pt) || pt.GetString() != "tool_use") continue;
+            var name = part.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+            string detail = "";
+            if (part.TryGetProperty("input", out var input) && input.ValueKind == JsonValueKind.Object)
+                foreach (var key in new[] { "query", "url", "file_path" })
+                    if (input.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String)
+                    {
+                        detail = v.GetString() ?? "";
+                        break;
+                    }
+            try { onTool(name, detail); } catch { /* the UI callback must not break the run */ }
+        }
     }
 
     private static JsonElement Parse(string stdout, string stderr)

@@ -14,6 +14,9 @@ public sealed class Settings
     /// <summary>Show the step checklist panel.</summary>
     public bool ShowSteps { get; set; } = true;
 
+    /// <summary>Let Claude search the web when it isn't sure how to do something in an app or game.</summary>
+    public bool WebLookup { get; set; } = true;
+
     public static string Dir =>
         System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShowMeHow");
 

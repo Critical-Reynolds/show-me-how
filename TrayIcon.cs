@@ -4,7 +4,10 @@ using WF = System.Windows.Forms;
 
 namespace ShowMeHow;
 
-/// <summary>The notification-area icon: ask, resume or end a lesson, choose the model, toggle voice and the step panel, quit.</summary>
+/// <summary>
+/// The notification-area icon: ask, resume or end a lesson, choose the model, toggle voice, the step panel and web
+/// lookup, open the lesson memory folder, quit.
+/// </summary>
 public sealed class TrayIcon : IDisposable
 {
     private readonly WF.NotifyIcon _icon;
@@ -66,6 +69,20 @@ public sealed class TrayIcon : IDisposable
         var steps = new WF.ToolStripMenuItem("Show the steps panel") { Checked = _settings.ShowSteps };
         steps.Click += (_, _) => { _settings.ShowSteps = !_settings.ShowSteps; _settings.Save(); SettingsChanged?.Invoke(); };
         menu.Items.Add(steps);
+
+        var web = new WF.ToolStripMenuItem("Look things up on the web") { Checked = _settings.WebLookup };
+        web.Click += (_, _) => { _settings.WebLookup = !_settings.WebLookup; _settings.Save(); SettingsChanged?.Invoke(); };
+        menu.Items.Add(web);
+
+        menu.Items.Add("Open what I've learned…", null, (_, _) =>
+        {
+            try
+            {
+                Directory.CreateDirectory(MemoryStore.Dir);
+                System.Diagnostics.Process.Start("explorer.exe", MemoryStore.Dir);
+            }
+            catch (Exception ex) { Tutor.Log("open memory: " + ex.Message); }
+        });
 
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Quit Show Me How", null, (_, _) => Quit?.Invoke());

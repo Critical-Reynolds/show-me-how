@@ -35,6 +35,14 @@ Being shown *where* to look also makes dense, cluttered interfaces far easier fo
   finished changing, and only then checks your progress.
 - **Remembers the lesson.** It keeps the goal, the plan, and which steps are done and still to do, saved after
   every step. Pause and resume later, even after a restart.
+- **Knows which app you're in.** When you double-tap <kbd>Shift</kbd> it reads the window in front (its title,
+  program and publisher), so it can tell Blender from Excel, or which game you're playing. Claude names the app
+  once, and Show Me How links that name to the program so it recognises it next time.
+- **Learns from past lessons.** Useful facts it finds while teaching an app ("Export is under File > Export",
+  "the bank is south-west of the fountain") are saved for that app, along with a summary of each lesson. The
+  next lesson in the same app starts from what worked before instead of from scratch.
+- **Looks things up.** When Claude isn't sure how to do something (a niche program, a new version whose menus
+  moved, a game quest) it searches the web and reads the documentation first, then remembers what it found.
 - **Never in your way.** The overlay is transparent and click-through: you use your apps normally underneath
   it. A step panel in the corner moves out of the way of whatever it's pointing at.
 - **Talk or type.** Double-tap <kbd>Shift</kbd> to open the prompt box. Speak (speech recognition runs
@@ -111,6 +119,7 @@ Double-tap <kbd>Shift</kbd> and say or type any of these:
 | `end lesson` | Finish and archive the lesson |
 | `new lesson <goal>` | Start something else |
 | `hide steps` / `show steps` | Toggle the step panel |
+| `forget this app` | Delete everything it has learned about the app you're in |
 | *"Draw a rectangle around the banker"* | Mark anything on screen, in the shape and colour you ask for |
 | *any question* | Ask about what you are doing; it answers and adjusts the plan if needed |
 
@@ -118,13 +127,19 @@ Double-tap <kbd>Shift</kbd> and say or type any of these:
 
 - Each step sends **one screenshot of your main monitor** to Claude, through your own Claude Code sign-in.
   Nothing is sent while no lesson is running.
+- Along with it goes the **title and program name of the window in front** (for example
+  `"Untitled - Blender 4.2"`, `blender.exe`), which is usually visible in the screenshot anyway.
+- When Claude looks something up, the search runs through Claude Code's web search. Turn it off with
+  **Look things up on the web** in the tray menu.
 - Speech recognition is local. Audio never leaves your PC.
-- Lessons and settings are stored locally:
+- Lessons, what it has learned, and settings are stored locally (tray menu → **Open what I've learned…**, or
+  say `forget this app`):
 
 | What | Where |
 | --- | --- |
 | Current lesson | `%APPDATA%\ShowMeHow\lessons\current.json` |
 | Finished lessons | `%APPDATA%\ShowMeHow\lessons\archive\` |
+| What it learned, one file per app | `%APPDATA%\ShowMeHow\memory\` |
 | Settings | `%APPDATA%\ShowMeHow\settings.json` |
 | Voice model | `%APPDATA%\ShowMeHow\models\` |
 | Log and latest screenshot | `%TEMP%\ShowMeHow\` |
@@ -134,7 +149,9 @@ Double-tap <kbd>Shift</kbd> and say or type any of these:
 - Works on the **main monitor** only.
 - Drawing over the Start menu and system pop-ups needs the installed, signed build (see *Install it*).
 - Each step takes a few seconds while Claude looks at the screen, so it suits menus, settings and workflows
-  better than fast-paced action.
+  better than fast-paced action. A step where it searches the web takes longer (about 30 seconds).
+- What it learns is only as good as what Claude saw or read. If a saved fact is wrong, say `forget this app`
+  or edit the app's file in the memory folder.
 - Apps in exclusive fullscreen (some games) hide the overlay. Use borderless windowed mode.
 - Very small, dense icons can occasionally be missed by a few pixels.
 - The overlay hides for a split second while each screenshot is taken, so Claude never sees its own
@@ -153,7 +170,8 @@ Double-tap <kbd>Shift</kbd> and say or type any of these:
 | Overlay, cursor, pen and handwriting, step panel | `OverlayWindow.xaml(.cs)`, `OverlayInk.cs`, `OverlayHud.cs` |
 | Human-like motion, hand-drawn shapes, pen styles | `HumanMotion.cs`, `Sketch.cs`, `InkStyle.cs` |
 | Lesson loop, prompt and answer format, lesson memory | `Tutor.cs`, `TutorBrain.cs`, `Lesson.cs` |
-| Claude Code integration | `ClaudeRunner.cs` |
+| Which app is in front; what was learned about each app | `AppDetector.cs`, `MemoryStore.cs` |
+| Claude Code integration (including web lookup) | `ClaudeRunner.cs` |
 | Screen capture and change detection | `ScreenCapture.cs`, `ScreenWatcher.cs` |
 | Hotkey, prompt box, voice, tray menu | `InputHooks.cs`, `PillWindow.xaml(.cs)`, `VoiceInput.cs`, `TrayIcon.cs` |
 
@@ -165,6 +183,8 @@ dotnet run -- locate "the Add menu"         # ask Claude where something is and 
 dotnet run -- ask "make a pirate chest in Blender" --model sonnet
 dotnet run -- dot 960 540                   # a dot at a physical screen point
 dotnet run -- watchtest 10                  # log when the screen changes and settles
+dotnet run -- whatapp 5                     # log which app is in front, once a second
+dotnet run -- turntest "turn on word wrap"  # plan a lesson for the window in front without drawing; logs lookups and what it learned
 dotnet run -- showcase <folder>             # record the README demo frames (rendered by the overlay itself)
 ```
 

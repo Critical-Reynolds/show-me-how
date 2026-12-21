@@ -10,6 +10,10 @@ namespace ShowMeHow;
 public sealed class Lesson
 {
     public string Goal { get; set; } = "";
+
+    /// <summary>The app or game the lesson happens in, as Claude named it ("" until it can tell).</summary>
+    public string App { get; set; } = "";
+
     public DateTime Created { get; set; } = DateTime.Now;
     public DateTime Updated { get; set; } = DateTime.Now;
     public List<LessonStep> Steps { get; set; } = [];
@@ -79,6 +83,7 @@ public static class LessonStore
     /// <summary>Moves the lesson out of the way (finished or abandoned), keeping it for reference.</summary>
     public static void Archive(Lesson lesson)
     {
+        MemoryStore.RecordLesson(lesson);
         var archive = System.IO.Path.Combine(Dir, "archive");
         Directory.CreateDirectory(archive);
         var slug = Regex.Replace(lesson.Goal.ToLowerInvariant(), "[^a-z0-9]+", "-").Trim('-');

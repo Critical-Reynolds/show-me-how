@@ -44,6 +44,9 @@ public sealed class Tutor
     private TaskCompletionSource? _settleWait;         // a click on the target waiting for the window to settle
     private int _staleRetries;
 
+    // The app or game the user is working in (the last window in front that wasn't us or the Windows shell).
+    private AppInfo? _app;
+
     public event Action? LessonChanged;
 
     public Tutor(OverlayWindow overlay, InputHooks hooks, Settings settings, Func<bool> isPillOpen)
@@ -69,6 +72,54 @@ public sealed class Tutor
         if (!_isPillOpen()) _lastInput = DateTime.Now;
     }
 
+    /// <summary>
+    /// Notes which app or game is in front. Called when the box opens (before it takes focus) and before each look.
+    /// </summary>
+    public AppInfo? NoteForeground()
+    {
+        var a = AppDetector.Foreground();
+        if (a != null && a != _app)
+        {
+            if (_app == null || a.Key != _app.Key) Log($"app in front: {a.Key} \"{AppInfo.Trim(a.Title, 80)}\"");
+            _app = a;
+        }
+        return _app;
+    }
+
+    /// <summary>The name of the app in front, as learned before (or as Windows reports it).</summary>
+    public string? AppLabel => _app == null ? null : MemoryStore.ForKey(_app.Key)?.Name ?? _app.ShortName;
+
+    /// <summary>What was learned before about the lesson's app and the app in front (at most two apps).</summary>
+    /// <summary>
+    /// Developer test (ShowMeHow.exe turntest "goal"): plans a lesson for the window in front without drawing anything,
+    /// and logs what Claude decided, looked up and learned. Learned facts are saved to memory as in a real lesson.
+    /// </summary>
+    internal static async Task TestTurnAsync(string goal, Settings settings)
+    {
+        var app = AppDetector.Foreground();
+        var shot = ScreenCapture.CapturePrimary(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ShowMeHow"));
+        var lesson = new Lesson { Goal = goal };
+        var memories = MemoriesFor(lesson, app);
+        Log($"turntest goal=\"{goal}\" app={app?.Key ?? "none"} memory=[{string.Join(", ", memories.Select(m => m.Name))}] web={settings.WebLookup}");
+        var prompt = TutorBrain.BuildPrompt(lesson, shot, $"The user just asked: \"{goal}\". Plan the lesson and give the first action.",
+            app, memories, settings.WebLookup);
+        var (r, secs) = await TutorBrain.AskAsync(prompt, shot, settings.Model, CancellationToken.None, settings.WebLookup,
+            (tool, detail) => Log($"turntest tool {tool}: {detail}"));
+        Remember(lesson, r, app);
+        Log($"turntest {secs:0.0}s app=\"{r.AppName}\" front_is_app={r.FrontIsApp} say=\"{r.Say}\" learned=[{string.Join(" | ", r.Learned)}]");
+        foreach (var s in r.NewSteps) Log("turntest   step: " + s.Title);
+    }
+
+    private static List<AppMemory> MemoriesFor(Lesson lesson, AppInfo? app)
+    {
+        var list = new List<AppMemory>();
+        void Add(AppMemory? m) { if (m != null && !list.Contains(m)) list.Add(m); }
+        Add(MemoryStore.Get(lesson.App));
+        if (app != null) Add(MemoryStore.ForKey(app.Key));
+        if (list.Count == 0) Add(MemoryStore.MentionedIn(lesson.Goal));
+        return list.Take(2).ToList();
+    }
+
     public Lesson? Lesson => _lesson;
     public bool HasSavedLesson => _lesson is { Complete: false };
     public bool IsRunning => _busy || _watching;
@@ -91,6 +142,8 @@ public sealed class Tutor
     private static readonly Regex Resume = new(@"^(resume|continue|carry on|keep going|resume lesson)$");
     private static readonly Regex Retry = new(@"^(retry|try again)$");
     private static readonly Regex NewLesson = new(@"^(new lesson|start over)\b[:,]?\s*(.*)$");
+    private static readonly Regex Forget = new(
+        @"^(forget (this app|this game|this program|it|everything|what you learned|what you've learned|what you have learned)( about (this|it))?)$");
 
     public async Task HandleTextAsync(string raw)
     {
@@ -103,6 +156,18 @@ public sealed class Tutor
             _settings.ShowSteps = t == "show steps";
             _settings.Save();
             _ov.HudEnabled = _settings.ShowSteps;
+            return;
+        }
+
+        if (Forget.IsMatch(t))
+        {
+            var m = MemoryStore.Get(_lesson?.App) ?? (_app != null ? MemoryStore.ForKey(_app.Key) : null);
+            if (m != null && MemoryStore.Forget(m))
+            {
+                Log($"forgot {m.Name}");
+                _ov.ShowToast($"Okay, I've forgotten what I learned about {m.Name}.");
+            }
+            else _ov.ShowToast("I haven't learned anything about this app yet.");
             return;
         }
 
@@ -215,6 +280,7 @@ public sealed class Tutor
             _ov.ShowThinking(true, _lesson.Steps.Count == 0 ? "Planning your lesson" : "Looking");
             _ov.UpdateHud(_lesson, _lesson.Steps.Count == 0 ? "Planning the steps…" : "Checking your screen…");
 
+            var app = NoteForeground();
             var shot = await _ov.CaptureAsync(_shotDir);
             var shotAt = DateTime.Now;
             // Keep an eye on the screen while Claude thinks: if the user carries on and the window changes,
@@ -222,12 +288,18 @@ public sealed class Tutor
             _watcher.Arm();
             _watcher.IgnoreFor(TimeSpan.FromMilliseconds(250)); // the overlay re-appearing after the screenshot
 
-            var prompt = TutorBrain.BuildPrompt(_lesson, shot, reason);
-            var (r, secs) = await TutorBrain.AskAsync(prompt, shot, _settings.Model, cts.Token);
-            Log($"turn {secs:0.0}s model={_settings.Model} step={r.CurrentStep} kind={r.Action.Kind} say=\"{r.Say}\" reason=\"{reason}\"");
+            bool web = _settings.WebLookup;
+            var memories = MemoriesFor(_lesson, app);
+            var prompt = TutorBrain.BuildPrompt(_lesson, shot, reason, app, memories, web);
+            var lesson = _lesson;
+            var (r, secs) = await TutorBrain.AskAsync(prompt, shot, _settings.Model, cts.Token, web,
+                (tool, detail) => _ov.Dispatcher.BeginInvoke(() => OnClaudeTool(tool, detail, lesson, cts.Token)));
+            Log($"turn {secs:0.0}s model={_settings.Model} step={r.CurrentStep} kind={r.Action.Kind} say=\"{r.Say}\" " +
+                $"app=\"{r.AppName}\"{(r.FrontIsApp ? " (in front)" : "")} memory={memories.Count} reason=\"{reason}\"");
             if (cts.IsCancellationRequested || _lesson == null) return;
 
             Apply(_lesson, r, shot);
+            Remember(_lesson, r, app);
             LessonStore.Save(_lesson);
             LessonChanged?.Invoke();
 
@@ -286,6 +358,38 @@ public sealed class Tutor
     }
 
     private static string Short(string s) => s.Length > 160 ? s[..160] + "…" : s;
+
+    /// <summary>Claude is looking something up: say so, since it makes the turn take longer.</summary>
+    private void OnClaudeTool(string tool, string detail, Lesson lesson, CancellationToken ct)
+    {
+        if (ct.IsCancellationRequested || _lesson != lesson) return;
+        if (tool == "WebSearch")
+        {
+            Log("web search: " + detail);
+            _ov.ShowThinking(true, "Searching the web");
+            _ov.UpdateHud(lesson, detail.Length > 0 ? $"Looking up: {AppInfo.Trim(detail, 80)}" : "Looking it up online…");
+        }
+        else if (tool == "WebFetch")
+        {
+            Log("web fetch: " + detail);
+            var site = Uri.TryCreate(detail, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : "a web page";
+            _ov.ShowThinking(true, "Reading a web page");
+            _ov.UpdateHud(lesson, $"Reading {site}…");
+        }
+    }
+
+    /// <summary>Names the lesson's app, and saves what Claude learned this turn to long-term memory.</summary>
+    private static void Remember(Lesson lesson, TurnResult r, AppInfo? app)
+    {
+        var name = r.AppName?.Trim() ?? "";
+        if (name.Length == 0 || name.Length > 60) return;
+        // Keep the first name chosen unless Claude means a different app ("Blender 4.2" is still "Blender").
+        if (lesson.App.Length == 0 || !MemoryStore.SameApp(lesson.App, name)) lesson.App = name;
+
+        var learned = r.Learned.Where(n => !string.IsNullOrWhiteSpace(n)).Take(3).ToList();
+        MemoryStore.Learn(lesson.App, r.FrontIsApp ? app?.Key : null, learned);
+        if (learned.Count > 0) Log($"learned about {lesson.App}: {string.Join(" | ", learned)}");
+    }
 
     private static void Apply(Lesson lesson, TurnResult r, Screenshot shot)
     {

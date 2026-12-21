@@ -76,6 +76,23 @@ public partial class App : Application
                     w.Dispose();
                     Shutdown();
                     break;
+                case "turntest" when args.Length >= 2:
+                    // Plans a lesson for the window in front without drawing: ShowMeHow.exe turntest "change the font"
+                    if (_modelOverride != null) _settings.Model = _modelOverride;
+                    await Tutor.TestTurnAsync(string.Join(' ', args.Skip(1)), _settings);
+                    Shutdown();
+                    break;
+                case "whatapp":
+                    // Logs the app in front once a second for N seconds (default 5): ShowMeHow.exe whatapp 10
+                    for (int i = 0; i < (args.Length >= 2 ? int.Parse(args[1]) : 5); i++)
+                    {
+                        var a = AppDetector.Foreground();
+                        Tutor.Log(a == null ? "whatapp: (none)"
+                            : $"whatapp: key={a.Key} name=\"{a.ShortName}\" known=\"{MemoryStore.ForKey(a.Key)?.Name}\" {a.Describe()}");
+                        await Task.Delay(1000);
+                    }
+                    Shutdown();
+                    break;
                 default:
                     StartTutor(mode == "ask" && args.Length >= 2 ? string.Join(' ', args.Skip(1)) : null);
                     break;
@@ -186,6 +203,9 @@ public partial class App : Application
             return;
         }
 
+        // Note the app or game the user is in now, before the box takes the focus away from it.
+        _tutor.NoteForeground();
+
         string? status = null;
         if (_tutor.Lesson is { } l)
             status = _tutor.IsRunning
@@ -193,6 +213,8 @@ public partial class App : Application
                 : $"Saved lesson: {l.Summary}. Say or type \"resume\", or ask for something new.";
         else if (!_voice.ModelReady)
             status = "Type your question, or click the mic to set up voice.";
+        else if (_tutor.AppLabel is { } app)
+            status = $"Ready to help with {app}. What would you like to do?";
 
         _pill.Open(Model, status);
         if (_settings.Voice && _voice.ModelReady) _ = Listen();

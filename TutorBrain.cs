@@ -16,6 +16,9 @@ public sealed class TurnResult
     [JsonPropertyName("instruction")] public string Instruction { get; set; } = "";
     [JsonPropertyName("action")] public CueAction Action { get; set; } = new();
     [JsonPropertyName("annotation")] public CueAnnotation Annotation { get; set; } = new();
+    [JsonPropertyName("app_name")] public string AppName { get; set; } = "";
+    [JsonPropertyName("front_is_app")] public bool FrontIsApp { get; set; }
+    [JsonPropertyName("learned")] public List<string> Learned { get; set; } = [];
 }
 
 public sealed class StepDraft
@@ -71,12 +74,19 @@ public static class TutorBrain
         "size":{"type":"string","enum":["small","medium","large"]},
         "angle":{"type":"integer"},
         "text_x":{"type":"integer"},"text_y":{"type":"integer"}},
-        "required":["shape","x","y","w","h","color","size","angle","text_x","text_y"]}
+        "required":["shape","x","y","w","h","color","size","angle","text_x","text_y"]},
+      "app_name":{"type":"string"},
+      "front_is_app":{"type":"boolean"},
+      "learned":{"type":"array","items":{"type":"string"}}
     },
-    "required":["goal","new_steps","current_step","lesson_complete","reply","say","instruction","action","annotation"]}
+    "required":["goal","new_steps","current_step","lesson_complete","reply","say","instruction","action","annotation","app_name","front_is_app","learned"]}
     """;
 
-    public static string BuildPrompt(Lesson lesson, Screenshot shot, string whatHappened)
+    /// <param name="app">The window in front when the screenshot was taken (null: the desktop, taskbar or us).</param>
+    /// <param name="memories">What was learned about this app in earlier lessons.</param>
+    /// <param name="web">Whether Claude can search the web this turn.</param>
+    public static string BuildPrompt(Lesson lesson, Screenshot shot, string whatHappened,
+        AppInfo? app = null, IReadOnlyList<AppMemory>? memories = null, bool web = false)
     {
         var sb = new StringBuilder();
         sb.AppendLine("You are \"Show Me How\", a patient tutor that teaches someone to do things in desktop apps by pointing at their screen.");
@@ -84,7 +94,17 @@ public static class TutorBrain
         sb.AppendLine($"All coordinates you return are pixels in that {shot.ImageWidth}x{shot.ImageHeight} image (origin top-left).");
         sb.AppendLine();
         sb.AppendLine($"LESSON GOAL: {lesson.Goal}");
+        sb.AppendLine(lesson.App.Length > 0 ? $"LESSON APP: {lesson.App}" : "LESSON APP: not named yet");
+        sb.AppendLine(app != null
+            ? $"APP IN FRONT: {app.Describe()}"
+            : "APP IN FRONT: none (the desktop, the taskbar or Show Me How itself has focus)");
         sb.AppendLine();
+
+        foreach (var m in memories ?? [])
+        {
+            var text = MemoryStore.Describe(m);
+            if (text.Length > 0) sb.AppendLine(text);
+        }
 
         if (lesson.Steps.Count == 0)
         {
@@ -156,14 +176,37 @@ public static class TutorBrain
         Only point at things that are really on screen. If the needed app is not visible, the action is to open or focus it
         (e.g. its taskbar button). If a target is hidden, give the action that reveals it (open a menu, scroll, zoom).
         Unused numbers (x2, y2 for non-drags) are 0; unused keys is "".
+        8. app_name: the proper name of the app or game this lesson happens in, as people call it ("Blender",
+           "Old School RuneScape", "Microsoft Excel", "YouTube"), worked out from the goal, the APP IN FRONT window
+           title and program, and the screenshot. If LESSON APP is already named, return exactly that name unless the
+           user changed what they're learning. "" if you can't tell yet.
+           front_is_app: true only if the APP IN FRONT window really is that app or game (not the desktop, a launcher,
+           a browser showing something else, or another program).
+        9. learned: 0 to 3 short facts about this app worth remembering for future lessons, each making sense on its
+           own ("Export to FBX is under File > Export > FBX (.fbx)", "Ctrl+Shift+N makes a new layer", "The Varrock
+           West bank is just south-west of the fountain"). Only things you confirmed on screen during this lesson or
+           found by looking them up, not guesses, and nothing already in WHAT YOU LEARNED. Usually [].
+        If WHAT YOU LEARNED or EARLIER LESSONS are given, use them: plan with what worked before, and build on lessons
+        the user already finished rather than repeating them, unless they ask to.
         """);
+
+        if (web)
+            sb.AppendLine("""
+            WEB LOOKUP: you can use WebSearch and WebFetch. Use them only when you are not sure how to do the next part
+            in this app or game: an unfamiliar or niche program, a version whose menus have moved, a game quest or
+            location, or when your last instruction didn't work and the user is stuck. When planning a lesson for an
+            app or game you don't know well, look it up first. Don't look up things you already know or can see on
+            screen. Each lookup makes the user wait, so do at most 2 per turn. Put what you found in learned.
+            """);
         return sb.ToString();
     }
 
-    public static async Task<(TurnResult Result, double Seconds)> AskAsync(string prompt, Screenshot shot, string? model, CancellationToken ct)
+    public static async Task<(TurnResult Result, double Seconds)> AskAsync(string prompt, Screenshot shot, string? model,
+        CancellationToken ct, bool web = false, Action<string, string>? onTool = null)
     {
         var (answer, secs) = await ClaudeRunner.RunAsync(
-            prompt, Schema, model, System.IO.Path.GetDirectoryName(shot.Path)!, TimeSpan.FromMinutes(3), ct);
+            prompt, Schema, model, System.IO.Path.GetDirectoryName(shot.Path)!,
+            TimeSpan.FromMinutes(web ? 4 : 3), ct, web, onTool);
         var result = answer.Deserialize<TurnResult>() ?? throw new InvalidOperationException("Claude's answer was empty.");
         return (result, secs);
     }
