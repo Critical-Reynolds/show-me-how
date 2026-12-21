@@ -79,6 +79,25 @@ Show Me How starts in the notification area (look for the arrow icon by the cloc
 The first time you click the microphone, it offers to download Whisper's English speech model (about 60 MB).
 After that, speech recognition runs entirely on your PC.
 
+### Install it (to draw over the Start menu too)
+
+Run from source, the overlay draws over every normal window but not over the Start menu, search or the
+taskbar's pop-ups. Windows reserves that layer for accessibility tools that are **signed** and installed in a
+**protected folder**. The install script does both:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install\Install-ShowMeHow.ps1
+```
+
+It creates a code-signing certificate for your PC (once; the private key can't be exported and the certificate
+can only sign code), builds and signs the app, then asks Windows for permission once to trust that certificate
+and copy the app to `C:\Program Files\ShowMeHow`. It adds **Show Me How** to the Start menu and starts it. Run
+it again to update after changing the code. To remove everything, including the certificate:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File install\Uninstall-ShowMeHow.ps1
+```
+
 ## During a lesson
 
 Double-tap <kbd>Shift</kbd> and say or type any of these:
@@ -113,6 +132,7 @@ Double-tap <kbd>Shift</kbd> and say or type any of these:
 ## Limitations
 
 - Works on the **main monitor** only.
+- Drawing over the Start menu and system pop-ups needs the installed, signed build (see *Install it*).
 - Each step takes a few seconds while Claude looks at the screen, so it suits menus, settings and workflows
   better than fast-paced action.
 - Apps in exclusive fullscreen (some games) hide the overlay. Use borderless windowed mode.

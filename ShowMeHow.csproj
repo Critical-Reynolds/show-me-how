@@ -9,6 +9,8 @@
     <!-- Only for the tray icon (NotifyIcon). -->
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The installed build (-p:UIAccess=true) may draw above the Start menu; see app.uiaccess.manifest. -->
+    <ApplicationManifest Condition="'$(UIAccess)' == 'true'">app.uiaccess.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
