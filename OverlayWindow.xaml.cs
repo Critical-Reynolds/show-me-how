@@ -34,7 +34,7 @@ public partial class OverlayWindow : Window
 
     // ---------- coordinates ----------
 
-    private DpiScale Dpi => VisualTreeHelper.GetDpi(this);
+    internal DpiScale Dpi => VisualTreeHelper.GetDpi(this);
 
     /// <summary>Converts physical screen pixels (primary monitor) to this window's DIPs.</summary>
     public Point ToDip(double physX, double physY) => new(physX / Dpi.DpiScaleX, physY / Dpi.DpiScaleY);

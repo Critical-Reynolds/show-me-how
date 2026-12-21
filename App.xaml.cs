@@ -58,6 +58,13 @@ public partial class App : Application
                     await Demo.RunAsync(_overlay!);
                     Shutdown();
                     break;
+                case "showcase":
+                    // Records the README demo: ShowMeHow.exe showcase <output folder>
+                    StartOverlay();
+                    await Showcase.RunAsync(_overlay!, args.Length >= 2 ? args[1]
+                        : System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ShowMeHow", "showcase"));
+                    Shutdown();
+                    break;
                 case "watchtest":
                     // Logs when the screen changes and settles, for N seconds (default 10).
                     var w = new ScreenWatcher();

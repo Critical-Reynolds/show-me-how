@@ -11,6 +11,12 @@ or types for you: you stay in control and learn by doing.
 ![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)
 
+<p align="center">
+  <img src="docs/demo.gif" alt="The Show Me How cursor circling a menu, highlighting a menu item, boxing the scale fields and writing instructions by hand, while a step panel tracks the lesson" width="800">
+</p>
+
+<p align="center"><sub>A recorded lesson in a stand-in 3D app. The cursor, drawings, handwriting and step panel are all Show Me How.</sub></p>
+
 ## Why
 
 Learning new software usually means pausing a video, hunting for a button somebody else could see, and
@@ -34,6 +40,19 @@ Being shown *where* to look also makes dense, cluttered interfaces far easier fo
 - **Talk or type.** Double-tap <kbd>Shift</kbd> to open the prompt box. Speak (speech recognition runs
   locally with Whisper) or type.
 - **Your choice of model.** Switch between Claude Haiku, Sonnet and Opus from the prompt box or the tray icon.
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/click-add.png" alt="A hand-drawn blue circle around the Add menu with 'Click Add' written beside it"></td>
+    <td width="33%"><img src="docs/set-size.png" alt="A red hand-drawn box around the Scale fields with 'Set the size here' written at an angle"></td>
+    <td width="33%"><img src="docs/annotate.png" alt="An orange arrow pointing at the shaped box with 'Nice chest shape!' written in green"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Points at the exact control</sub></td>
+    <td align="center"><sub>Boxes, highlights and notes at any angle</sub></td>
+    <td align="center"><sub>Arrows, colours and encouragement</sub></td>
+  </tr>
+</table>
 
 ## Requirements
 
@@ -126,6 +145,7 @@ dotnet run -- locate "the Add menu"         # ask Claude where something is and 
 dotnet run -- ask "make a pirate chest in Blender" --model sonnet
 dotnet run -- dot 960 540                   # a dot at a physical screen point
 dotnet run -- watchtest 10                  # log when the screen changes and settles
+dotnet run -- showcase <folder>             # record the README demo frames (rendered by the overlay itself)
 ```
 
 ## Contributing

@@ -11,7 +11,9 @@
         ResizeMode="NoResize"
         Focusable="False"
         IsHitTestVisible="False">
-    <Grid>
+    <Grid x:Name="Root">
+        <!-- Only used by the showcase recording: a neutral stand-in app to draw on. -->
+        <Canvas x:Name="BackdropLayer" />
         <!-- The step panel is at the bottom, so the cursor's drawings are never hidden behind it. -->
         <Canvas x:Name="HudLayer" />
         <!-- Highlighter strokes sit underneath the pen ink. -->
